@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/course-knowledge-curator/extraction-schema.json",
+  "title": "CourseKnowledgeExtraction",
+  "type": "object",
+  "required": ["schema_version", "source_file", "source_type", "course", "page_count", "parsed_page_count", "pages", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "source_file": {"type": "string"},
+    "source_type": {"enum": ["pptx", "pdf", "docx", "other"]},
+    "course": {"type": "string"},
+    "chapter": {"type": "string"},
+    "page_count": {"type": "integer", "minimum": 1},
+    "parsed_page_count": {"type": "integer", "minimum": 1},
+    "pages": {"type": "array", "items": {"$ref": "#/$defs/page"}},
+    "concepts": {"type": "array", "items": {"$ref": "#/$defs/concept"}},
+    "relations": {"type": "array", "items": {"$ref": "#/$defs/relation"}},
+    "summary": {
+      "type": "object",
+      "required": ["one_line", "core_topics", "exam_highlights", "open_questions"],
+      "additionalProperties": false,
+      "properties": {
+        "one_line": {"type": "string"},
+        "core_topics": {"type": "array", "items": {"type": "string"}},
+        "exam_highlights": {"type": "array", "items": {"type": "string"}},
+        "open_questions": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "pages_processed": {"type": "integer"},
+        "pages_needing_review": {"type": "array", "items": {"type": "integer"}},
+        "extraction_notes": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "page": {
+      "type": "object",
+      "required": ["page_number", "page_type", "title", "knowledge_items", "extraction_confidence", "unresolved_issues", "processing_status"],
+      "additionalProperties": false,
+      "properties": {
+        "page_number": {"type": "integer", "minimum": 1},
+        "page_type": {"$ref": "#/$defs/pageType"},
+        "title": {"type": "string"},
+        "content": {"type": "array", "items": {"type": "string"}, "description": "Faithful reading-order text of the page; may be empty for blank/transition pages."},
+        "knowledge_items": {"type": "array", "items": {"$ref": "#/$defs/knowledgeItem"}},
+        "formulas": {"type": "array", "items": {"$ref": "#/$defs/formula"}},
+        "source_assets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["page", "kind"],
+            "additionalProperties": false,
+            "properties": {
+              "page": {"type": "integer"},
+              "kind": {"enum": ["picture", "table", "diagram", "chart", "equation", "other"]},
+              "path": {"type": "string"},
+              "description": {"type": "string"}
+            }
+          }
+        },
+        "extraction_confidence": {"enum": ["high", "medium", "low"]},
+        "unresolved_issues": {"type": "array", "items": {"type": "string"}},
+        "processing_status": {"const": "processed"}
+      }
+    },
+    "pageType": {
+      "enum": ["CORE", "DEFINITION", "THEOREM", "FORMULA", "DERIVATION", "CONDITION", "EXAM", "EXAMPLE", "INTRO", "EXERCISE", "MIXED", "TITLE", "AGENDA", "TRANSITION", "BLANK", "OTHER"]
+    },
+    "knowledgeItem": {
+      "type": "object",
+      "required": ["id", "name", "type", "statement", "source", "exam", "confidence", "needs_review"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-zA-Z0-9_.-]+$"},
+        "name": {"type": "string", "minLength": 1},
+        "type": {"$ref": "#/$defs/knowledgeType"},
+        "subtype": {"type": "string", "description": "Free-form refinement, e.g. method, property, classification, comparison."},
+        "statement": {"type": "string", "minLength": 1, "description": "Faithful 1-3 sentence statement; no invented facts."},
+        "details": {"type": "array", "items": {"type": "string"}},
+        "formulas": {"type": "array", "items": {"$ref": "#/$defs/formula"}},
+        "conditions": {"type": "array", "items": {"type": "string"}},
+        "example": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "problem": {"type": "string"},
+            "steps": {"type": "array", "items": {"type": "string"}},
+            "answer": {"type": "string"}
+          }
+        },
+        "source": {
+          "type": "object",
+          "required": ["file", "page"],
+          "additionalProperties": false,
+          "properties": {
+            "file": {"type": "string"},
+            "page": {"type": "integer", "minimum": 1},
+            "page_span": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+            "slide_title": {"type": "string"},
+            "quote": {"type": "string", "description": "Short verbatim excerpt supporting this item."}
+          }
+        },
+        "exam": {
+          "type": "object",
+          "required": ["explicit", "inferred", "evidence"],
+          "additionalProperties": false,
+          "properties": {
+            "explicit": {"type": "boolean", "description": "True only when the teacher/slides explicitly say 考点/重点/必考 or equivalent."},
+            "inferred": {"type": "boolean", "description": "True when importance is inferred from emphasis words (掌握/理解/熟悉/注意) or repetition, but not stated as an exam point."},
+            "evidence": {"type": "string", "description": "Verbatim cue and its location; empty when neither flag is true."}
+          }
+        },
+        "prerequisites": {"type": "array", "items": {"type": "string"}},
+        "related": {"type": "array", "items": {"type": "string"}, "description": "Names or IDs of related knowledge items; relation semantics belong in the deck-level relations array."},
+        "confidence": {"enum": ["high", "medium", "low"]},
+        "needs_review": {"type": "boolean"},
+        "review_reason": {"type": "string"}
+      }
+    },
+    "knowledgeType": {
+      "enum": ["CORE", "DEFINITION", "THEOREM", "FORMULA", "DERIVATION", "CONDITION", "EXAM", "EXAMPLE", "INTRO", "EXERCISE", "OTHER"]
+    },
+    "formula": {
+      "type": "object",
+      "required": ["latex", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "latex": {"type": "string", "minLength": 1},
+        "plain": {"type": "string", "description": "Original text form if available, for audit against the slide."},
+        "role": {"enum": ["definition", "theorem", "derivation_step", "condition", "example_solution", "other"]},
+        "source": {"enum": ["omml", "docling_text", "manual", "image_review"]},
+        "needs_review": {"type": "boolean"}
+      }
+    },
+    "concept": {
+      "type": "object",
+      "required": ["id", "name", "type", "sources"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "aliases": {"type": "array", "items": {"type": "string"}},
+        "type": {"$ref": "#/$defs/knowledgeType"},
+        "definition": {"type": "string"},
+        "key_points": {"type": "array", "items": {"type": "string"}},
+        "formulas": {"type": "array", "items": {"$ref": "#/$defs/formula"}},
+        "conditions": {"type": "array", "items": {"type": "string"}},
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "page"],
+            "additionalProperties": false,
+            "properties": {"file": {"type": "string"}, "page": {"type": "integer"}}
+          }
+        },
+        "exam": {"type": "object", "additionalProperties": true},
+        "confidence": {"enum": ["high", "medium", "low"]},
+        "needs_review": {"type": "boolean"}
+      }
+    },
+    "relation": {
+      "type": "object",
+      "required": ["from", "to", "type", "confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "type": {"enum": ["part_of", "prerequisite_of", "derived_from", "related_to", "contradicts", "applied_in"]},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "confidence": {"enum": ["high", "medium", "low"]},
+        "needs_review": {"type": "boolean"}
+      }
+    }
+  }
+}

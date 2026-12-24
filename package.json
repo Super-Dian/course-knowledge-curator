@@ -1,0 +1,25 @@
+{
+  "name": "course-knowledge-curator",
+  "version": "1.0.0",
+  "description": "Agent Skill for turning course slides (PPTX/PDF/DOCX) into a traceable Obsidian course knowledge base with Docling extraction and review workflow.",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "obsidian",
+    "docling",
+    "course-notes",
+    "knowledge-base"
+  ],
+  "files": [
+    "SKILL.md",
+    "README.md",
+    "LICENSE",
+    "modes/",
+    "references/",
+    "scripts/",
+    "templates/",
+    "tests/"
+  ]
+}
