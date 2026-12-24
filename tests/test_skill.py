@@ -193,6 +193,25 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(data3["backups"])
             self.assertTrue(all(Path(b).exists() for b in data3["backups"]))
 
+    def test_init_requires_empty_source_opt_in(self):
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            missing_src = ws / "missing-source"
+            base = [sys.executable, str(SCRIPTS / "course.py"), "--workspace", str(ws),
+                    "init", "--id", "demo", "--name", "示例课程", "--source", str(missing_src), "--json"]
+            r = subprocess.run(base, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            data = json.loads(r.stdout)
+            self.assertFalse(data["ok"])
+            self.assertIn("allow-empty-source", data["error"])
+            self.assertFalse((ws / "registry.yaml").exists())
+            r2 = subprocess.run(base + ["--allow-empty-source"], capture_output=True, text=True)
+            self.assertEqual(r2.returncode, 0, r2.stderr + r2.stdout)
+            data2 = json.loads(r2.stdout)
+            self.assertTrue(data2["ok"])
+            self.assertTrue(any("allow-empty-source" in w for w in data2["warnings"]))
+            self.assertTrue((ws / "registry.yaml").exists())
+
     def test_config_validation_rejects_unsafe_paths(self):
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
