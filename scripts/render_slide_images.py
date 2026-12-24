@@ -225,6 +225,8 @@ def main() -> None:
                 "rendered": len(list(out.glob("p*.jpg"))), "failures": failures}
     atomic_write_text(out / "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     print(json.dumps(manifest, ensure_ascii=False))
+    if failures or manifest["rendered"] != total:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -526,6 +526,20 @@ def cmd_init(args) -> None:
         fail(f"course already exists: {root}/course.yaml (use --force only with explicit user confirmation)", args.json)
     if args.force and existing_course:
         warnings.append("--force: existing course.yaml will be reset (stats/batches cleared); confirm with user")
+    src = Path(args.source).expanduser()
+    if not src.is_absolute():
+        src = (ws / src).resolve()
+    files = list_sources(src) if src.exists() else []
+    if not src.exists():
+        msg = f"source directory does not exist yet: {src}; course would have 0 source files"
+        if not args.allow_empty_source:
+            fail(msg + " (confirm with user or pass --allow-empty-source)", args.json)
+        warnings.append(msg + " (allowed by --allow-empty-source)")
+    elif not files:
+        msg = f"source directory has no .pptx/.pdf/.docx files: {src}"
+        if not args.allow_empty_source:
+            fail(msg + " (confirm with user or pass --allow-empty-source)", args.json)
+        warnings.append(msg + " (allowed by --allow-empty-source)")
     backup_root = ws / "backups" / f"config-{stamp()}" if (ws_state["initialized"] or existing_course) else None
     if backup_root is not None:
         if (ws / "registry.yaml").exists():
@@ -534,16 +548,8 @@ def cmd_init(args) -> None:
         if existing_course:
             b = backup_file(ws, root / "course.yaml", backup_root)
             if b: backups.append(b)
-    src = Path(args.source).expanduser()
-    if not src.is_absolute():
-        src = (ws / src).resolve()
-    if not src.exists():
-        warnings.append(f"source directory does not exist yet: {src}; course will be created with 0 source files")
     for sub in ("parsed", "pages", "extract_input", "extracted", "slide_images", "reports", "history"):
         (root / "work" / sub).mkdir(parents=True, exist_ok=True)
-    files = list_sources(src)
-    if src.exists() and not files:
-        warnings.append(f"source directory has no .pptx/.pdf/.docx files: {src}")
     reg = load_registry(ws)
     kb = knowledge_base_of(ws, reg)
     index_path = kb / "00_总览" / "全部课程.md"
@@ -816,6 +822,20 @@ def cmd_slides(args) -> None:
             continue
         if result.returncode != 0:
             failed.append({"file": p.name, "error": (result.stderr or result.stdout).strip()[-800:]})
+        elif p.suffix.lower() == ".pptx":
+            manifest_path = out / "manifest.json"
+            try:
+                slide_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except Exception as exc:
+                failed.append({"file": p.name, "error": f"slide manifest unreadable: {exc}"})
+                continue
+            if slide_manifest.get("failures") or slide_manifest.get("rendered") != slide_manifest.get("page_count"):
+                failed.append({"file": p.name, "error": json.dumps(
+                    {"failures": slide_manifest.get("failures"),
+                     "rendered": slide_manifest.get("rendered"),
+                     "page_count": slide_manifest.get("page_count")}, ensure_ascii=False)[:800]})
+            else:
+                rendered.append(p.name)
         else:
             rendered.append(p.name)
     update_stats(ws, course, load_registry(ws))
@@ -879,6 +899,8 @@ def cmd_check(args) -> None:
     next_steps = []
     if missing_parse:
         next_steps.append(f"course.py ingest --course {args.course}")
+    if changed and not missing_parse:
+        next_steps.append(f"course.py ingest --course {args.course} (changed_since_ingest)")
     if missing_extract:
         next_steps.append("EXTRACT: " + ", ".join(missing_extract))
     if not synth and not missing_extract:
@@ -894,6 +916,7 @@ def cmd_check(args) -> None:
             "missing_parse": missing_parse,
             "missing_extract": missing_extract,
             "changed_since_ingest": changed,
+            "stale": bool(changed),
             "synthesis": synth,
             "notes": notes,
             "next": next_steps,
@@ -1279,6 +1302,8 @@ def main() -> None:
     p.add_argument("--term", default="")
     p.add_argument("--force", action="store_true",
                    help="DANGEROUS: overwrite existing course.yaml (backs it up first; confirm with user)")
+    p.add_argument("--allow-empty-source", action="store_true",
+                   help="allow missing/empty source_dir (confirm with user; otherwise init fails)")
     p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("list", parents=[common], help="list courses")
