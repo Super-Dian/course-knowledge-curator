@@ -123,6 +123,7 @@ python scripts/course.py init \
 
 - 对陌生/非空目录先运行 `doctor --workspace <repo-root> --json`，读取 `workspace.initialized` 与 `hints`；没有 `registry.yaml` 时不要默认当前目录就是工作区。
 - 工作区内生成 `registry.yaml`、`courses/<id>/course.yaml`、`courses/<id>/work/`；非空工作区初始化前注意备份已有索引/配置。
+- `source` 目录不存在或没有 `.pptx/.pdf/.docx` 时 `init` 默认失败；确认要创建空课程时才可显式加 `--allow-empty-source`。
 - 换设备或移动目录后，用 `course.py relocate --course <id> --source <新路径>` 修复路径。
 - `source_dir` 只读；课件内容不离开本机（Docling 首次解析 PDF 可能从 Hugging Face 下载模型权重）。
 

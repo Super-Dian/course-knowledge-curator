@@ -37,7 +37,7 @@ python <skill-dir>/scripts/course.py init \
 - 写 `course.yaml`，并登记到 `registry.yaml`；
 - 生成/更新 `课程知识库/00_总览/全部课程.md`。
 
-已有课程跳过这一步。
+已有课程跳过这一步。若 `source` 不存在或不含 `.pptx/.pdf/.docx`，`init` 会失败并提示确认；只有取得用户确认后才可加 `--allow-empty-source` 继续创建空课程。
 
 ## 2. INGEST
 
@@ -62,7 +62,8 @@ python <skill-dir>/scripts/course.py slides \
 
 - PPTX：PowerPoint → PDF → JPEG；失败回退 officecli。
 - PDF：`pdftoppm`。
-- 已有图片默认跳过；需要重渲染加 `--force`。
+- 已有图片默认跳过；需要重渲染加 `--force`（须用户确认）。
+- 若命令返回非零，或 `slide_images/<slug>/manifest.json` 含 `failures`、`rendered != page_count`：立即停止并报告，不要继续 EXTRACT。
 
 ## 4. 检查下一步
 
@@ -71,11 +72,12 @@ python <skill-dir>/scripts/course.py check \
   --course data-structures --json
 ```
 
-看三个字段：
+看这些字段：
 
-- `missing_parse`：必须为空；
-- `missing_extract`：接下来要逐份提取的 slug；
-- `next`：可直接执行的下一步提示。
+- `missing_parse`：必须为空；否则停止并回到 `ingest`；
+- `changed_since_ingest` / `stale`：非空/为真表示源课件在 ingest 后发生变化；停止并重新 `ingest`，不要用旧解析；
+- `missing_extract`：接下来要逐份提取的 slug；未全部完成前不得进入 SYNTHESIZE/PUBLISH；
+- `stage` / `next`：可直接执行的下一步提示；若与预期流程不符，停止并检查。
 
 ## 5. EXTRACT（Agent）
 
@@ -123,7 +125,7 @@ python <skill-dir>/scripts/course.py publish \
 
 - 概念笔记有 `## 原始来源` 和页码；
 - 公式/图片页有 `needs_review`；
-- 冲突为空，或冲突已人工处理。
+- 冲突为空，或冲突已人工处理；`conflicts` 或 `broken_links` 非空时停止，不得进入正式发布。
 
 ## 8. 正式发布
 
@@ -139,7 +141,24 @@ python <skill-dir>/scripts/course.py publish \
 - 更新 `course.yaml`、`registry.yaml`、`全部课程.md`；
 - 统计笔记数。
 
-## 9. 审计
+## 9. 真实 Vault 同步（可选，必须用户确认）
+
+仅当用户明确要求写入已有真实 Obsidian Vault 时执行；先 dry-run 查看计划，再取得用户确认后 `--apply`：
+
+```bash
+# 默认 dry-run：只输出计划，不写文件
+python <skill-dir>/scripts/course.py sync-vault \
+  --course <course-id> --target "<真实 Vault 根目录>" --json
+
+# 用户确认后执行：先校验 staging audit、生成备份，再复制
+python <skill-dir>/scripts/course.py sync-vault \
+  --course <course-id> --target "<真实 Vault 根目录>" --apply --json
+```
+
+- staging 审计失败、备份失败、目标路径异常或用户未确认：立即停止，不得强制写入；
+- 同步只新增/更新，不删除目标中手工新增的笔记。
+
+## 10. 审计
 
 ```bash
 python <skill-dir>/scripts/course.py audit --json
@@ -147,7 +166,7 @@ python <skill-dir>/scripts/course.py audit --json
 
 必须 `ok: true`，且 `errors`、`duplicate_basenames` 为空。`warnings` 逐条判断；不能确认的写入 `99_待审核`，不要静默忽略。
 
-## 10. 汇报
+## 11. 汇报
 
 给用户至少报告：
 
@@ -162,13 +181,18 @@ python <skill-dir>/scripts/course.py audit --json
 
 遇到以下情况立即停止并报告，不要继续发布：
 
-- `doctor` 失败；
+- `doctor` 失败，或 `workspace.initialized == false` 且用户未确认工作区/未完成 `init`；
+- `init` 失败（已有课程未确认 `--force`、配置非法、`source` 缺失/空且未显式确认 `--allow-empty-source`）；
 - `ingest` 有 `failed`；
-- `manifest.json` 页数与原始课件不一致；
-- `validate_extraction.py` 或 `validate_synthesis.py` 失败；
-- `publish` 出现冲突且未处理；
+- `manifest.json` 页数与原始课件不一致，或 `status != ok`；
+- `slides` 命令非零，或页图 `manifest.json` 含 `failures` / `rendered != page_count`；
+- `check` 的 `missing_parse` 非空或 `changed_since_ingest` / `stale` 非空；
+- `validate_extraction.py` 失败，或页覆盖/页码不完整；
+- `link_examples.py --strict` 或 `validate_synthesis.py --strict-links` 失败；
+- `publish --draft` / `publish --publish` 出现 `conflicts`、`broken_links` 或构建失败且未处理；
+- `sync-vault` 的 staging 审计失败、备份失败、目标异常，或用户没有确认写入真实 Vault；
 - `audit` 有 errors 或重名；
-- 用户没有确认写入真实 Vault。
+- 执行 `--force` / `--write` / `--apply` / `--publish` 前未获得用户确认。
 
 ## 禁止
 
