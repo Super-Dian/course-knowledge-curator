@@ -79,24 +79,27 @@ cp -R /path/to/course-knowledge-curator .codex/skills/course-knowledge-curator
 
 Skill 的 `SKILL.md` 仅使用标准 `name` / `description` 等元数据，Claude Code 与 Codex 共用同一个目录结构即可。
 
-### npx skills 安装（Claude Code / Codex）
+### npx skills 安装
 
 本 Skill 按通用 Agent Skills 目录布局提供 `SKILL.md`，并包含 npm 包装清单 `package.json`，可由社区 CLI [`skills`](https://github.com/vercel-labs/skills) 发现/安装（需要 Node.js >= 22.20；这是第三方 CLI，本 Skill 不捆绑它）：
 
 ```bash
-# 从 Git 仓库/本地目录安装到 Claude Code（项目级；加 -g 为用户级）
-npx skills add <owner>/<repo> --skill course-knowledge-curator -a claude-code
-npx skills add ./course-knowledge-curator -a claude-code
+# 从 GitHub 仓库安装（npx skills CLI 会自行检测/管理安装到哪些 agent，无需显式指定 -a）
+npx skills add Super-Dian/course-knowledge-curator --skill course-knowledge-curator
 
-# 安装到 Codex
-npx skills add <owner>/<repo> --skill course-knowledge-curator -a codex
+# 先预览可发现的技能
+npx skills add Super-Dian/course-knowledge-curator --list
+
+# 或从本地目录安装
+npx skills add ./course-knowledge-curator --skill course-knowledge-curator
 
 # 安装交付副本时，把包含 course-knowledge-curator/ 的父目录作为本地 source
-npx skills add ./deliverables/01_Skill --skill course-knowledge-curator -a claude-code -y
+npx skills add ./deliverables/01_Skill --skill course-knowledge-curator
 ```
 
-- `npx skills add` 默认安装到当前项目 `.agents/skills/` 并链接到各 agent 目录；加 `-g` 安装到用户级（如 `~/.claude/skills/`、`~/.codex/skills/`）；`--list` 可先预览可发现技能；`-y` 用于非交互环境。
-- 如果从 npm 包同步：把本 Skill 目录作为 npm 包发布后（`package.json` 已含文件白名单），可在项目里 `npm install -D course-knowledge-curator && npx skills sync -a claude-code -y`；当前仓库不自动发布 npm 包。
+- `npx skills add` 会按 CLI 与已检测/选择的 agent 自行管理安装目标（项目 `.agents/skills/` 及对应 agent 目录）；无需在命令里写 `-a claude-code` / `-a codex`。
+- 可按 CLI 提示选择用户级或项目级；`--list` 可先预览可发现技能；`-y` 用于非交互环境。
+- 如果从 npm 包同步：把本 Skill 目录作为 npm 包发布后（`package.json` 已含文件白名单），可在项目里 `npm install -D course-knowledge-curator && npx skills sync -y`；当前仓库不自动发布 npm 包。
 - 该 CLI 默认可能发送匿名遥测；可设置 `DISABLE_TELEMETRY=1` 或 `DO_NOT_TRACK=1`。
 
 ## 3. 告诉 Skill 你的课件在哪里
